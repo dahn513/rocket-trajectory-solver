@@ -15,12 +15,12 @@ class NoseCone:
         :type shape: str
         """
         shape = shape.lower()
-        if shape not in self.cp_factor:
-            raise ValueError(f"Invalid nose cone shape: {shape}. Must be one of {list(self.cp_factor.keys())}.")
+        if shape not in self.CP_FACTOR:
+            raise ValueError("Invalid nose cone shape! Must be 'cone', 'ogive', or 'parabolic'.")
         self.length = length
         self.shape = shape
 
-    def CN_alpha(self, diameter):
+    def CN_alpha(self):
         """Normal Force Coefficient for a nose cone
         Set to 2 according to Barrowman TIR-33
         """
@@ -28,7 +28,7 @@ class NoseCone:
 
     def cp(self):
         """Center of Pressure for a nose cone"""
-        return self.cp_factor[self.shape] * self.length
+        return self.CP_FACTOR[self.shape] * self.length
 
 class FinSet:
     """A class representing a set of fins based on Barrowman's TIR-33
@@ -82,14 +82,25 @@ class FinSet:
 
 
 class Motor:
-    def __init__(self, thrustCurve):
+    """
+    A class representing a motor, obtains data from a .eng file from thrustcurve.org
+    """
+    def __init__(self, thrustCurve, x_m, diameter):
+        """
+        :param thrustCurve: Name of thrust curve file
+        :type thrustCurve: str
+        :param x_m: Location of back of the motor from the nose of the rocket
+        :type x_m: float
+        """
         specs, self.time, self.thrust_val = self._load(thrustCurve)
         self.m_prop = specs['prop_mass']
-        self.length = specs['length']
+        self.length = specs['length']/1000 # Thrust curve has this in mm
         self.m_total = specs['total_mass']
         self.m_case = self.m_total - self.m_prop
         self.burn_t = self.time[-1]
-        self.I_sp = solvers.CompTrapezoid(self.time, self.thrust_val) / self.m_prop
+        self.I_tot = solvers.comp_trapezoid(self.time, self.thrust_val)
+        self.x_m = x_m
+        self.diameter = diameter
 
     @staticmethod
     def _load(file):
@@ -123,4 +134,28 @@ class Motor:
         return (np.interp(t, self.time, self.thrust_val))
 
     def mdot(self, t):
-        return self.get_thrust(t) / (self.I_sp * 9.81)
+        return self.m_prop * self.get_thrust(t) / self.I_tot
+
+    def cg(self):
+        return self.x_m - self.length/2
+
+class Parachute:
+
+    def __init__(self, name, Cd, diameter, trigger, altitude = None):
+        if trigger not in ("apogee", "altitude"):
+            raise ValueError("Trigger must be one of 'apogee' or 'altitude'.")
+        if trigger == "altitude" and altitude is None:
+            raise ValueError("Trigger value must be provided for altitude trigger.")
+        self.name = name
+        self.Cd = Cd
+        self.diameter = diameter
+        self.trigger = trigger
+        self.altitude = altitude
+        self.area = math.pi * (diameter / 2) ** 2
+        self.dragxarea = self.Cd * self.area
+
+    def event_parameter_check(self, t, y, v_y):
+        if self.trigger == "apogee":
+            return v_y
+        if self.trigger == "altitude":
+            return y - self.altitude
