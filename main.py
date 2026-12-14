@@ -50,34 +50,54 @@ def build():
                                nose, fins, motor, "./data/OnDragCoef.csv", "./data/OffDragCoef.csv", chutes)
     return rocket
 
-def results(t, states, events):
+def load_openrocket(filename="./data/OpenRocketData.csv"):
+    data = np.loadtxt(filename, delimiter=",", comments="#")
+    t, alt, v, lateral = data[:, 0], data[:, 1], data[:, 2], data[:, 3]
+    return t, alt, v, lateral
+
+def results(t, states, events, ork=None):
     x, y, xdot, ydot, theta, omega, m = states.T
     v_mag = np.hypot(xdot, ydot)
     apo_index = np.argmax(y)
 
-    fig, ax = plt.subplots(2,2,figsize = (11,8))
-    ax[0,0].plot(x,y)
+    fig, ax = plt.subplots(2, 2, figsize=(11, 8))
+
+    ax[0,0].plot(x, y, label="Python")
     ax[0,0].set_title('Trajectory')
     ax[0,0].set_ylabel('Altitude [m]')
     ax[0,0].set_xlabel('Downrange Distance [m]')
 
-    ax[0,1].plot(t,y)
+    ax[0,1].plot(t, y, label="Python")
     ax[0,1].set_title('Altitude')
     ax[0,1].set_ylabel('Altitude [m]')
     ax[0,1].set_xlabel('Time [s]')
 
-    ax[1,0].plot(t,v_mag)
+    ax[1,0].plot(t, v_mag, label="Python")
     ax[1,0].set_title('Speed')
     ax[1,0].set_ylabel('Speed [m/s]')
     ax[1,0].set_xlabel('Time [s]')
 
-    ax[1,1].plot(t,np.degrees(theta))
+    ax[1,1].plot(t, np.degrees(theta), label="Python")
     ax[1,1].set_title('Pitch Angle')
     ax[1,1].set_ylabel('Pitch Angle [deg]')
     ax[1,1].set_xlabel('Time [s]')
 
-    print(f"Apogee: {y[apo_index]} m")
-    print(f"Max Speed {v_mag.max()} m/s")
+    print(f"Apogee: {y[apo_index]:.1f} m at t = {t[apo_index]:.2f} s")
+    print(f"Max Speed: {v_mag.max():.1f} m/s")
+
+    t_or, alt_or, v_or, lat_or = ork
+    ax[0,0].plot(lat_or, alt_or, "--", label="OpenRocket")
+    ax[0,1].plot(t_or, alt_or, "--", label="OpenRocket")
+    ax[1,0].plot(t_or, v_or, "--", label="OpenRocket")
+
+    apo_index_or = np.argmax(alt_or)
+    print(f"OpenRocket Apogee: {alt_or[apo_index_or]:.1f} m at t = {t_or[apo_index_or]:.2f} s")
+    print(f"OpenRocket Max Speed: {v_or.max():.1f} m/s")
+
+    for a in ax.flat:
+        a.legend()
+        a.grid(True)
+
     fig.tight_layout()
     plt.show()
 
@@ -90,7 +110,7 @@ def main():
     USLI2627 = build()
     t, states, events = sim.Simulation(USLI2627, parameters["inclination"], parameters["rail_length"], parameters["dt"])
     export_csv(t, states)
-    results(t, states, events)
+    results(t, states, events, load_openrocket())
 
 if __name__ == "__main__":
     main()

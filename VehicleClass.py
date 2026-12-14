@@ -26,7 +26,7 @@ class Vehicle:
     @staticmethod
     def _load_dragCurve(file):
         vals = np.loadtxt(file, delimiter=',')
-        order = np.argsort(vals[:,0])
+        order = np.argsort(vals[:,1])
         cd, mach = vals[order, 0], vals[order, 1]
         return mach, cd
 
